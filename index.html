@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MovieDex Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-10">
+
+    <h1 class="text-4xl font-bold mb-8 text-blue-400">MovieDex Pro</h1>
+
+    <div class="flex gap-4 mb-10 w-full max-w-md">
+        <input type="text" id="searchInput" placeholder="Ej. Spider Man..." class="w-full p-3 rounded text-black outline-none font-semibold">
+        <button onclick="buscarPeliculas()" class="bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded font-bold transition">Buscar</button>
+    </div>
+
+    <div id="resultadosGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full max-w-6xl"></div>
+
+    <button onclick="obtenerFavoritos()" class="mt-12 bg-green-600 hover:bg-green-500 px-6 py-3 rounded font-bold transition">
+        Ver mis Favoritos
+    </button>
+
+    <div id="listaFavoritos" class="hidden mt-6 w-full max-w-md bg-gray-800 p-6 rounded-xl shadow-lg">
+        <h3 class="text-xl font-bold mb-4 text-green-400">Mis Películas Guardadas</h3>
+        <ul id="ulFavoritos" class="space-y-3"></ul>
+    </div>
+
+    <script>
+        let peliculasActuales = [];
+
+        async function buscarPeliculas() {
+            const criterio = document.getElementById('searchInput').value;
+            if (!criterio) return;
+
+            try {
+                const response = await fetch(`http://localhost:8000/pelicula/${criterio}`);
+                if (!response.ok) {
+                    alert("Películas no encontradas.");
+                    return;
+                }
+                
+                peliculasActuales = await response.json();
+                const grid = document.getElementById('resultadosGrid');
+                grid.innerHTML = ''; 
+
+                peliculasActuales.forEach(pelicula => {
+                    const card = document.createElement('div');
+                    card.className = "bg-gray-800 p-5 rounded-xl shadow-lg text-center flex flex-col justify-between";
+                    
+                    const imagenUrl = pelicula.imagen || 'https://via.placeholder.com/500x750?text=Sin+Poster';
+
+                    card.innerHTML = `
+                        <div>
+                            <img src="${imagenUrl}" alt="Poster" class="w-full h-72 object-cover rounded mb-4 shadow-md">
+                            <h2 class="text-xl font-bold mb-2">${pelicula.titulo}</h2>
+                            <p class="text-yellow-400 font-semibold mb-4">⭐ ${pelicula.calificacion}</p>
+                        </div>
+                        <button onclick="guardarFavorito(${pelicula.id})" class="mt-auto bg-red-600 hover:bg-red-500 w-full py-2 rounded font-bold transition flex justify-center items-center gap-2">
+                            ❤️ Favorito
+                        </button>
+                    `;
+                    grid.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Hubo un problema al buscar.");
+            }
+        }
+
+        async function guardarFavorito(id) {
+            const pelicula = peliculasActuales.find(p => p.id === id);
+            if (!pelicula) return;
+
+            try {
+                const response = await fetch('http://localhost:8000/favoritos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: pelicula.id,
+                        titulo: pelicula.titulo
+                    })
+                });
+
+                if (response.ok) {
+                    alert(`¡"${pelicula.titulo}" guardada en favoritos!`);
+                } else {
+                    const errorData = await response.json();
+                    alert(errorData.detail || 'Error al guardar la película.');
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Hubo un problema de conexión al guardar.");
+            }
+        }
+
+        async function obtenerFavoritos() {
+            try {
+                const response = await fetch('http://localhost:8000/favoritos');
+                if (!response.ok) throw new Error("Error al obtener la lista");
+                
+                const data = await response.json();
+                const ul = document.getElementById('ulFavoritos');
+                ul.innerHTML = ''; 
+                
+                if (data.length === 0) {
+                    ul.innerHTML = '<li class="text-gray-400">Aún no tienes favoritos.</li>';
+                } else {
+                    data.forEach(pelicula => {
+                        const li = document.createElement('li');
+                        li.className = "bg-gray-700 p-3 rounded flex justify-between items-center";
+                        li.innerHTML = `<span class="font-bold text-white">${pelicula.titulo}</span> 
+                                        <span class="text-xs text-gray-400">ID: ${pelicula.id}</span>`;
+                        ul.appendChild(li);
+                    });
+                }
+                document.getElementById('listaFavoritos').classList.remove('hidden');
+            } catch (error) {
+                console.error(error);
+                alert("No se pudieron cargar los favoritos.");
+            }
+        }
+    </script>
+</body>
+</html>
